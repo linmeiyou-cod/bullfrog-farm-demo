@@ -1,20 +1,25 @@
-(() => {
+(async () => {
   'use strict';
 
   const NATIONAL = '100000';
   const china = window.MAP_GEO[NATIONAL];
   const cityAssets = new Set(window.MAP_CITY_CODES);
   const operations = window.FrogOperations;
+  const store = window.FarmStore;
+  if (!await store.ready) return;
   const farmsByRegion = new Map();
-  for (const farm of window.DEMO_FARMS) {
-    // A city can also be a province-level division. Count it once per region.
-    const codes = new Set([NATIONAL, farm.provinceCode, farm.cityCode, farm.districtCode]);
-    for (const code of codes) {
-      if (!code) continue;
-      if (!farmsByRegion.has(code)) farmsByRegion.set(code, []);
-      farmsByRegion.get(code).push(farm);
+  function indexFarms() {
+    farmsByRegion.clear();
+    for (const farm of store.active()) {
+      const codes = new Set([NATIONAL, farm.provinceCode, farm.cityCode, farm.districtCode]);
+      for (const code of codes) {
+        if (!code) continue;
+        if (!farmsByRegion.has(code)) farmsByRegion.set(code, []);
+        farmsByRegion.get(code).push(farm);
+      }
     }
   }
+  indexFarms();
   const provinceAbbreviations = {
     '150000': '内蒙古', '450000': '广西', '540000': '西藏', '640000': '宁夏',
     '650000': '新疆', '810000': '香港', '820000': '澳门',
@@ -249,7 +254,7 @@
     const farms = farmsFor(code);
     farmCount.textContent = farms.length;
 
-    const showList = Boolean(view.district || (view.city && !view.districts.length));
+    const showList = Boolean(view.district || (view.province && !view.districts.length && (view.city || !view.cities.length)));
     farmResults.hidden = !showList;
     farmEmpty.hidden = farms.length > 0;
     if (!showList) {
@@ -588,6 +593,17 @@
     button.addEventListener('click', () => navigate(button.dataset.province, button.dataset.city));
   }
   window.addEventListener('pageshow', refreshFarmGrades);
+  store.subscribe(() => {
+    indexFarms();
+    if (!state) return;
+    const focusedId = document.activeElement?.dataset.farmId;
+    renderFarms(state);
+    paint(state);
+    if (focusedId) {
+      [...farmList.querySelectorAll('.farm-link')]
+        .find(link => link.dataset.farmId === focusedId)?.focus({ preventScroll: true });
+    }
+  });
   window.addEventListener('storage', event => {
     if (operations.affectsOperations(event)) refreshFarmGrades();
   });

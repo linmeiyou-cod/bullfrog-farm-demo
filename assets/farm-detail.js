@@ -1,11 +1,10 @@
-(() => {
+(async () => {
   'use strict';
 
+  const store = window.FarmStore;
+  if (!await store.ready) return;
   const photoStack = document.getElementById('photo-stack');
   const photoEmpty = document.getElementById('photo-empty');
-  const personList = document.getElementById('person-list');
-  const personTemplate = document.getElementById('person-template');
-  const monthlyAmount = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 
   function mapReturnLink(farm) {
     const mapUrl = new URL('index.html', location.href);
@@ -19,6 +18,7 @@
   }
 
   function renderPhotos(photos) {
+    photoStack.replaceChildren();
     photoEmpty.hidden = photos.length > 0;
     for (const photo of photos) {
       const frame = document.createElement('figure');
@@ -47,40 +47,37 @@
     }
   }
 
-  function renderPeople(people) {
-    document.getElementById('people-count').textContent = people.length + ' 人';
-    document.getElementById('people-empty').hidden = people.length !== 0;
-    for (const person of people) {
-      const row = personTemplate.content.cloneNode(true);
-      row.querySelector('[data-name]').textContent = person.name;
-      const age = Number.isInteger(person.age) ? person.age + ' 岁' : '';
-      const summary = [person.role, age].filter(Boolean).join(' · ');
-      row.querySelector('[data-role-age]').textContent = summary || '资料待补充';
-      row.querySelector('[data-pay]').textContent = Number.isFinite(person.monthlySalary)
-        ? monthlyAmount.format(person.monthlySalary) + ' 元/月'
-        : '待填写';
-      row.querySelector('[data-work]').textContent = person.work || '待填写';
-      personList.append(row);
+  function showFarm() {
+    const farm = store.find(id);
+    const available = Boolean(farm && !farm.archived);
+    document.getElementById('detail-unavailable').hidden = available;
+    document.getElementById('farm-detail').hidden = !available;
+    if (!available) return;
+    const region = farm.region || [farm.provinceCode, farm.cityCode, farm.districtCode]
+      .map(code => window.DEMO_AREA_NAMES[code]).filter(Boolean);
+    document.title = farm.name + '｜养殖场详情';
+    document.getElementById('return-to-map').href = mapReturnLink(farm);
+    const editorLink = 'manage.html?edit=' + encodeURIComponent(id);
+    document.getElementById('edit-farm-link').href = editorLink;
+    document.getElementById('edit-photos-link').href = editorLink + '#photos';
+    document.getElementById('detail-region').textContent = [...new Set(region)].join(' / ');
+    document.getElementById('detail-title').textContent = farm.name;
+    document.getElementById('detail-address').textContent = farm.address || '待填写';
+    const photoKey = JSON.stringify(farm.photos || []);
+    if (photoKey !== renderedPhotos) {
+      renderedPhotos = photoKey;
+      renderPhotos(farm.photos || []);
+    }
+    if (!mounted) {
+      mounted = true;
+      window.mountFarmPeople(id);
+      window.mountFarmOperations(farm);
     }
   }
 
   const id = new URLSearchParams(location.search).get('id') ?? 'JY-01';
-  const farm = window.DEMO_FARMS.find(item => item.id === id);
-  if (!farm) {
-    document.getElementById('detail-unavailable').hidden = false;
-    return;
-  }
-  const placeNames = window.DEMO_AREA_NAMES;
-  const region = [farm.provinceCode, farm.cityCode, farm.districtCode]
-    .map(code => placeNames[code])
-    .filter(Boolean);
-  document.title = farm.name + '｜养殖场详情';
-  document.getElementById('return-to-map').href = mapReturnLink(farm);
-  document.getElementById('detail-region').textContent = [...new Set(region)].join(' / ');
-  document.getElementById('detail-title').textContent = farm.name;
-  document.getElementById('detail-address').textContent = farm.address || '待填写';
-  renderPhotos(farm.photos || []);
-  renderPeople(window.DEMO_PEOPLE.filter(person => person.farmIds.includes(farm.id)));
-  window.mountFarmOperations(farm);
-  document.getElementById('farm-detail').hidden = false;
+  let mounted = false;
+  let renderedPhotos;
+  store.subscribe(showFarm);
+  showFarm();
 })();

@@ -60,7 +60,8 @@
       const context = isStockChange
         ? '当前存量 ' + operations.format(record.stock[product]) + ' ' + unit
         : descriptions[action].context;
-      activeAction = { action, product, month, name, unit };
+      const revision = window.FarmStore.find(farm.id)?.revision;
+      activeAction = { action, product, month, name, unit, revision };
       document.getElementById('operation-title').textContent = descriptions[action].title;
       document.getElementById('operation-amount-label').textContent = descriptions[action].label + '（' + unit + '）';
       const hint = document.getElementById('operation-context');
@@ -91,7 +92,7 @@
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (saveButton.disabled || !activeAction) return;
-      const { action, product, month, name, unit } = activeAction;
+      const { action, product, month, name, unit, revision } = activeAction;
       const value = amount.valueAsNumber;
       const countAsSold = action === 'decrease' && sold.checked;
       saveButton.disabled = true;
@@ -99,13 +100,13 @@
       try {
         let savedMessage;
         if (action === 'area') {
-          await operations.setArea(farm.id, value);
+          await operations.setArea(farm.id, value, revision);
           savedMessage = '场地面积已保存。';
         } else if (action === 'sales') {
-          await operations.setSales(farm.id, product, month, value);
+          await operations.setSales(farm.id, product, month, value, revision);
           savedMessage = name + '销量已保存到 ' + operations.monthText(month) + '。';
         } else {
-          await operations.changeStock(farm.id, product, action, value, countAsSold ? month : '');
+          await operations.changeStock(farm.id, product, action, value, countAsSold ? month : '', revision);
           const verb = action === 'increase' ? '增加' : '减少';
           const quantity = operations.format(value) + ' ' + unit;
           savedMessage = name + '存量已' + verb + ' ' + quantity + '。';
@@ -157,6 +158,7 @@
     }
 
     window.addEventListener('pageshow', renderFarm);
+    window.FarmStore.subscribe(renderFarm);
     window.addEventListener('storage', event => {
       if (operations.affectsOperations(event)) renderFarm();
     });

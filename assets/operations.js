@@ -73,7 +73,13 @@
     return Number.isFinite(value) ? numberFormat.format(value) : '未录入';
   }
 
-  function readFarm(id) {
+  function exampleRecord(id) {
+    const sample = sampleRecords.get(id);
+    return sample ? structuredClone(sample)
+      : { area: null, grade: '', stock: { feed: null, frog: null }, sales: {} };
+  }
+
+  function readLocalFarm(id) {
     const saved = readStorage(keyPrefix + id);
     if (saved) {
       try {
@@ -84,16 +90,23 @@
       }
     }
 
-    const sample = sampleRecords.get(id);
-    return sample ? structuredClone(sample)
-      : { area: null, grade: '', stock: { feed: null, frog: null }, sales: {} };
+    return exampleRecord(id);
   }
 
-  function updateFarm(id, change) {
+  function readFarm(id) {
+    const store = typeof window === 'undefined' ? null : window.FarmStore;
+    return store?.enabled ? store.find(id)?.operations ?? exampleRecord() : readLocalFarm(id);
+  }
+
+  function updateFarm(id, change, revision) {
+    const store = window.FarmStore;
+    if (store?.enabled) {
+      return store.recordOperation(id, { ...change, revision: revision ?? store.find(id)?.revision });
+    }
     const key = keyPrefix + id;
     const save = () => {
       const record = readFarm(id);
-      change(record);
+      applyOperation(record, change);
       writeStorage(key, JSON.stringify(record));
     };
     return navigator.locks ? navigator.locks.request(key, save) : save();
@@ -102,7 +115,7 @@
   function requireAmount(amount, step, positive = false) {
     const scale = step === 1 ? 1 : 100;
     const scaled = Math.round(amount * scale);
-    if (!Number.isSafeInteger(scaled) || amount < 0 || (positive && scaled === 0)) {
+    if (!Number.isFinite(amount) || !Number.isSafeInteger(scaled) || amount < 0 || (positive && scaled === 0)) {
       throw new Error(positive ? '请输入大于 0 的数量。' : '请输入 0 或大于 0 的数值。');
     }
     if (Math.abs(amount * scale - scaled) > 0.000001) {
@@ -115,41 +128,57 @@
     return Math.round(value * 100) / 100;
   }
 
-  function setArea(id, amount) {
-    const area = requireAmount(amount, 0.01);
-    return updateFarm(id, record => { record.area = area; });
+  function setArea(id, amount, revision) {
+    return updateFarm(id, { action: 'area', amount }, revision);
   }
 
   function setGrade(id, grade) {
-    if (grade && !Object.hasOwn(grades, grade)) throw new Error('请选择红、黄或绿。');
-    return updateFarm(id, record => { record.grade = grade; });
+    return updateFarm(id, { action: 'grade', grade });
   }
 
-  function setSales(id, product, month, amount) {
-    if (!validMonth(month)) throw new Error('请选择有效的销量月份。');
-    const value = requireAmount(amount, products[product].step);
-    return updateFarm(id, record => {
-      record.sales[month] = { ...record.sales[month], [product]: value };
-    });
+  function setSales(id, product, month, amount, revision) {
+    return updateFarm(id, { action: 'sales', product, month, amount }, revision);
   }
 
-  function changeStock(id, product, direction, amount, soldMonth = '') {
+  function changeStock(id, product, action, amount, month = '', revision) {
+    return updateFarm(id, { action, product, amount, month }, revision);
+  }
+
+  function requireGrade(grade) {
+    if (grade !== '' && !Object.hasOwn(grades, grade)) throw new Error('请选择红、黄或绿。');
+    return grade;
+  }
+
+  function applyOperation(record, { action, amount, grade, product, month }) {
+    if (action === 'area') {
+      record.area = requireAmount(amount, 0.01);
+      return;
+    }
+    if (action === 'grade') {
+      record.grade = requireGrade(grade);
+      return;
+    }
+    if (!Object.hasOwn(products, product)) throw new Error('请选择饲料或牛蛙。');
     const { name, unit, step } = products[product];
+    if (action === 'sales') {
+      if (!validMonth(month)) throw new Error('请选择有效的销量月份。');
+      record.sales[month] = { ...record.sales[month], [product]: requireAmount(amount, step) };
+      return;
+    }
+    if (action !== 'increase' && action !== 'decrease') throw new Error('请选择增加或减少库存。');
     const value = requireAmount(amount, step, true);
-    if (soldMonth && !validMonth(soldMonth)) throw new Error('请选择有效的销量月份。');
-    return updateFarm(id, record => {
-      const current = record.stock[product] ?? 0;
-      if (direction === 'decrease' && value > current) {
-        throw new Error(name + '目前剩 ' + format(current) + ' ' + unit + '，请填写库存范围内的数量。');
-      }
-      const next = round(current + (direction === 'increase' ? value : -value));
-      record.stock[product] = requireAmount(next, step);
-      if (direction === 'decrease' && soldMonth) {
-        const monthSales = { ...record.sales[soldMonth] };
-        monthSales[product] = requireAmount(round((monthSales[product] ?? 0) + value), step);
-        record.sales[soldMonth] = monthSales;
-      }
-    });
+    if (month && !validMonth(month)) throw new Error('请选择有效的销量月份。');
+    const current = record.stock[product] ?? 0;
+    if (action === 'decrease' && value > current) {
+      throw new Error(name + '目前剩 ' + format(current) + ' ' + unit + '，请填写库存范围内的数量。');
+    }
+    const next = round(current + (action === 'increase' ? value : -value));
+    record.stock[product] = requireAmount(next, step);
+    if (action === 'decrease' && month) {
+      const monthSales = { ...record.sales[month] };
+      monthSales[product] = requireAmount(round((monthSales[product] ?? 0) + value), step);
+      record.sales[month] = monthSales;
+    }
   }
 
   function summarize(farms, month) {
@@ -185,8 +214,11 @@
     return event.key === null || event.key.startsWith(keyPrefix);
   }
 
-  window.FrogOperations = {
-    products, grades, format, monthText, getMonth, setMonth, readFarm,
+  const operations = {
+    products, grades, format, monthText, getMonth, setMonth, readFarm, validMonth,
     setArea, setGrade, setSales, changeStock, summarize, setGradeBadge, affectsOperations,
+    exampleRecord, readLocalFarm, requireAmount, requireGrade, applyOperation,
   };
+  if (typeof module === 'object' && module.exports) module.exports = operations;
+  else window.FrogOperations = operations;
 })();

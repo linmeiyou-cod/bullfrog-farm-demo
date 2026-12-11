@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-farm-mode="browser">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,17 +8,22 @@
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/farm-detail.css">
   <link rel="stylesheet" href="assets/operations.css">
+  <link rel="stylesheet" href="assets/manage.css">
   <script defer src="assets/farms.js"></script>
   <script defer src="assets/people.js"></script>
   <script defer src="assets/operations.js"></script>
+  <script defer src="assets/farm-records.js"></script>
+  <script defer src="assets/browser-farm-data.js"></script>
+  <script defer src="assets/farm-store.js"></script>
   <script defer src="assets/operations-form.js"></script>
+  <script defer src="assets/people-form.js"></script>
   <script defer src="assets/farm-detail.js"></script>
 </head>
 <body>
   <header class="masthead">
     <div class="shell masthead-inner">
       <div class="brand"><span class="brand-mark" aria-hidden="true"></span>牛蛙养殖场地</div>
-      <span class="demo"><span aria-hidden="true"></span>示例资料</span>
+      <span class="demo"><span aria-hidden="true"></span><span data-managed-label>示例资料</span></span>
     </div>
   </header>
 
@@ -27,10 +32,14 @@
       <a id="return-to-map" class="return-link" href="index.html"><span aria-hidden="true">←</span> 返回地图</a>
       <span class="detail-region" id="detail-region"></span>
     </nav>
+    <p class="store-error" data-store-error role="alert" hidden>场地资料暂时无法加载，请刷新本机预览。</p>
 
     <article id="farm-detail" hidden>
       <header class="detail-heading">
-        <div class="detail-heading-line"><h1 id="detail-title"></h1><span class="farm-grade" id="detail-grade"></span></div>
+        <div class="detail-heading-line">
+          <h1 id="detail-title"></h1><span class="farm-grade" id="detail-grade"></span>
+          <a class="management-link" id="edit-farm-link" href="manage.html" data-managed-only hidden>编辑场地</a>
+        </div>
         <dl class="detail-address">
           <div><dt>详细地址</dt><dd id="detail-address"></dd></div>
         </dl>
@@ -87,7 +96,10 @@
 
       <div class="detail-grid">
         <section class="detail-panel" aria-labelledby="photos-heading">
-          <h2 id="photos-heading">场地图片</h2>
+          <div class="detail-section-heading">
+            <h2 id="photos-heading">场地图片</h2>
+            <a class="management-link" id="edit-photos-link" href="manage.html" data-managed-only hidden>编辑图片</a>
+          </div>
           <div class="photo-stack" id="photo-stack"></div>
           <p class="photo-empty" id="photo-empty" hidden>暂无场地图片</p>
         </section>
@@ -95,8 +107,12 @@
         <section class="detail-panel" aria-labelledby="people-heading">
           <div class="people-heading">
             <h2 id="people-heading">人员资料</h2>
-            <span id="people-count" class="people-count"></span>
+            <div class="people-controls">
+              <span id="people-count" class="people-count"></span>
+              <button id="add-person" class="management-link person-edit" type="button" data-managed-only hidden disabled>＋ 添加人员</button>
+            </div>
           </div>
+          <p id="people-message" class="operations-message" role="status" hidden></p>
           <ul class="person-list" id="person-list"></ul>
           <p class="people-empty" id="people-empty" hidden>这个场地暂未关联人员。</p>
         </section>
@@ -127,6 +143,37 @@
     </form>
   </dialog>
 
+  <dialog id="person-editor" class="farm-editor person-editor" aria-labelledby="person-editor-title">
+    <form id="person-form">
+      <header class="editor-heading">
+        <h2 id="person-editor-title">编辑人员</h2>
+        <button type="button" id="close-person" class="manage-button close-editor" aria-label="关闭人员表单">×</button>
+      </header>
+      <div class="editor-body">
+        <label class="entry-field" id="person-choice-field" hidden><span>选择人员</span><select id="person-choice"></select></label>
+        <div class="entry-grid">
+          <label class="entry-field"><span>姓名</span><input id="person-name" required maxlength="60"></label>
+          <label class="entry-field"><span>职务</span><input id="person-role" maxlength="80"></label>
+          <label class="entry-field"><span>年龄（岁）</span><input id="person-age" type="number" inputmode="numeric" min="0" max="150" step="1"></label>
+          <label class="entry-field"><span>当前月薪（元）</span><input id="person-salary" type="number" inputmode="decimal" min="0" step="0.01"></label>
+        </div>
+        <label class="entry-field"><span>工作内容</span><textarea id="person-work" rows="3" maxlength="800"></textarea></label>
+        <fieldset class="person-assignments">
+          <legend>关联场地</legend>
+          <p>一份人员档案在所选场地共用。</p>
+          <div id="person-assignments" class="person-farm-list"></div>
+        </fieldset>
+      </div>
+      <footer class="editor-footer">
+        <p id="person-error" class="editor-error" role="alert" hidden></p>
+        <div class="editor-actions">
+          <button type="button" id="cancel-person" class="manage-button">取消</button>
+          <button type="submit" id="save-person" class="manage-button manage-primary">保存人员</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
   <template id="person-template">
     <li class="person-row">
       <div class="person-header">
@@ -134,10 +181,10 @@
           <h3 data-name></h3>
           <p data-role-age></p>
         </div>
-        <dl class="person-pay">
-          <dt>当前月薪</dt>
-          <dd data-pay></dd>
-        </dl>
+        <div class="people-controls">
+          <dl class="person-pay"><dt>当前月薪</dt><dd data-pay></dd></dl>
+          <button type="button" class="management-link person-edit" data-person-edit hidden>编辑</button>
+        </div>
       </div>
       <p class="person-work"><span>工作内容</span><span data-work></span></p>
     </li>

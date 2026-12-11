@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-farm-mode="browser">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,7 +12,11 @@
   <script defer src="assets/maps/100000.js"></script>
   <script defer src="assets/maps/cities.js"></script>
   <script defer src="assets/farms.js"></script>
+  <script defer src="assets/people.js"></script>
   <script defer src="assets/operations.js"></script>
+  <script defer src="assets/farm-records.js"></script>
+  <script defer src="assets/browser-farm-data.js"></script>
+  <script defer src="assets/farm-store.js"></script>
   <script defer src="assets/operations-overview.js"></script>
   <script defer src="assets/app.js"></script>
 </head>
@@ -20,7 +24,10 @@
   <header class="masthead">
     <div class="shell masthead-inner">
       <div class="brand"><span class="brand-mark" aria-hidden="true"></span>牛蛙养殖场地</div>
-      <span class="demo"><span aria-hidden="true"></span>示例数据</span>
+      <div class="masthead-actions">
+        <a class="management-link" href="manage.html" data-managed-only hidden>场地管理</a>
+        <span class="demo"><span aria-hidden="true"></span><span data-managed-label>示例数据</span></span>
+      </div>
     </div>
   </header>
 
@@ -28,6 +35,7 @@
     <header class="page-heading">
       <h1>牛蛙养殖场地图</h1>
     </header>
+    <p class="store-error" data-store-error role="alert" hidden>场地资料暂时无法加载，请刷新本机预览。</p>
 
     <section class="operations-section overview-section" aria-labelledby="overview-heading">
       <div class="operations-heading">
@@ -117,7 +125,7 @@
         <section class="farm-results" id="farm-results" aria-labelledby="farm-results-heading" hidden>
           <h3 id="farm-results-heading">养殖场名单</h3>
           <ul class="farm-list" id="farm-list"></ul>
-          <p class="farm-empty" id="farm-empty" hidden>此地区暂无示例养殖场。</p>
+          <p class="farm-empty" id="farm-empty" hidden>此地区暂无养殖场。</p>
         </section>
 
         <section class="samples" aria-labelledby="sample-heading">

@@ -1,8 +1,9 @@
-(() => {
+(async () => {
   'use strict';
 
   const operations = window.FrogOperations;
-  const farms = window.DEMO_FARMS;
+  const store = window.FarmStore;
+  if (!await store.ready) return;
   const monthInput = document.getElementById('overview-month');
   const message = document.getElementById('overview-message');
   const metrics = {
@@ -14,6 +15,7 @@
   };
 
   function renderOverview() {
+    const farms = store.active();
     const month = operations.getMonth();
     const summary = operations.summarize(farms, month);
     monthInput.value = month;
@@ -55,6 +57,7 @@
   }
 
   window.addEventListener('pageshow', renderOverview);
+  store.subscribe(renderOverview);
   window.addEventListener('storage', event => {
     if (operations.affectsOperations(event)) renderOverview();
   });

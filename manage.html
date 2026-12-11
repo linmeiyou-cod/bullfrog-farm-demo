@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN" data-farm-mode="browser">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef3ef">
+  <title>场地管理｜牛蛙养殖</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/operations.css">
+  <link rel="stylesheet" href="assets/manage.css">
+  <script defer src="assets/farms.js"></script>
+  <script defer src="assets/people.js"></script>
+  <script defer src="assets/operations.js"></script>
+  <script defer src="assets/farm-records.js"></script>
+  <script defer src="assets/browser-farm-data.js"></script>
+  <script defer src="assets/farm-store.js"></script>
+  <script defer src="assets/manage.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>牛蛙养殖场地</div>
+      <a class="management-link" href="index.html">← 返回地图</a>
+    </div>
+  </header>
+
+  <main class="shell management-page">
+    <header class="management-heading">
+      <h1>场地管理</h1>
+      <button type="button" class="manage-button manage-primary" id="new-farm" disabled>＋ 新增场地</button>
+    </header>
+    <p class="browser-demo-note" data-browser-demo hidden>这是示例场地。录入的资料和照片保存在当前浏览器。</p>
+    <p class="store-error" id="manage-unavailable" hidden>请从<a href="http://127.0.0.1:8768/manage.html">本机管理预览</a>打开此页。</p>
+    <p class="store-error" data-store-error role="alert" hidden>场地资料暂时无法加载，请刷新本机预览。</p>
+    <div class="manage-notice" id="manage-notice" role="status" hidden><span id="manage-message"></span><a id="notice-map" hidden>在地图中查看 ↗</a></div>
+    <section class="farm-ledger" id="farm-ledger" aria-label="场地台账" hidden>
+      <div class="ledger-toolbar">
+        <div class="ledger-tabs" role="group" aria-label="按删除状态筛选">
+          <button type="button" aria-pressed="true" id="tab-active">在管场地 <span id="active-total"></span></button>
+          <button type="button" aria-pressed="false" id="tab-deleted">已删除 <span id="deleted-total"></span></button>
+        </div>
+        <label class="ledger-search"><span class="visually-hidden">搜索场地</span><input id="find-farm" type="search" placeholder="搜索场地名称或地区"></label>
+      </div>
+      <div class="ledger-columns" aria-hidden="true"><span>场地 / 地区</span><span>面积</span><span>饲料库存</span><span>牛蛙库存</span><span>操作</span></div>
+      <ul class="ledger-list" id="ledger-list"></ul>
+      <p class="ledger-empty" id="ledger-empty" hidden></p>
+    </section>
+  </main>
+
+  <dialog class="farm-editor" id="farm-editor" aria-labelledby="editor-title">
+    <form id="farm-form">
+      <header class="editor-heading">
+        <h2 id="editor-title">新增场地</h2>
+        <button class="manage-button close-editor" id="close-editor" type="button" aria-label="关闭表单">×</button>
+      </header>
+
+      <div class="editor-body">
+        <div class="editor-fields">
+          <fieldset>
+            <legend>场地资料</legend>
+            <label class="entry-field"><span>场地名称</span><input id="edit-name" required maxlength="80" placeholder="填写养殖场名称"></label>
+            <div class="entry-location">
+              <label class="entry-field"><span>省份</span><select id="edit-province" required></select></label>
+              <label class="entry-field"><span>城市</span><select id="edit-city" required disabled></select></label>
+              <label class="entry-field"><span>区县</span><select id="edit-district" required disabled></select></label>
+            </div>
+            <label class="entry-field"><span>详细地址</span><input id="edit-address" maxlength="240" placeholder="街道、村镇和门牌号"></label>
+          </fieldset>
+
+          <fieldset class="editor-metrics">
+            <legend>养殖数据</legend>
+            <div class="entry-grid">
+              <label class="entry-field"><span>场地面积（亩）</span><input id="edit-area" type="number" inputmode="decimal" min="0" step="0.01" placeholder="待录入"></label>
+              <label class="entry-field"><span>场地标记</span><select id="edit-grade"><option value="">未标记</option><option value="red">红</option><option value="yellow">黄</option><option value="green">绿</option></select></label>
+              <label class="entry-field"><span>饲料库存（包）</span><input id="edit-feed-stock" type="number" inputmode="numeric" min="0" step="1" placeholder="待录入"></label>
+              <label class="entry-field"><span>牛蛙库存（斤）</span><input id="edit-frog-stock" type="number" inputmode="decimal" min="0" step="0.01" placeholder="待录入"></label>
+              <label class="entry-month report-month"><span>销量月份</span><input id="edit-month" type="month" required></label>
+              <label class="entry-field"><span>饲料销量（包）</span><input id="edit-feed-sold" type="number" inputmode="numeric" min="0" step="1" placeholder="待录入"></label>
+              <label class="entry-field"><span>牛蛙销量（斤）</span><input id="edit-frog-sold" type="number" inputmode="decimal" min="0" step="0.01" placeholder="待录入"></label>
+            </div>
+          </fieldset>
+        </div>
+
+        <fieldset class="editor-photos">
+          <legend>场地图片</legend>
+          <label class="upload-photos"><span class="upload-icon" aria-hidden="true">↑</span><span><strong>选择图片</strong><small>JPG、PNG、WebP · 每张 ≤ 10 MB · 最多 8 张</small></span><input type="file" id="photo-files" accept="image/jpeg,image/png,image/webp" multiple></label>
+          <p class="editor-error" id="photo-error" role="alert" hidden></p>
+          <ul class="photo-selection" id="photo-selection" aria-label="场地图片"></ul>
+        </fieldset>
+      </div>
+
+      <footer class="editor-footer">
+        <p class="editor-error" id="editor-error" role="alert" hidden></p>
+        <div class="editor-actions">
+          <button class="manage-button" id="cancel-editor" type="button">取消</button>
+          <button class="manage-button manage-primary" id="save-farm" type="submit">保存场地</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="operation-dialog archive-dialog" id="archive-dialog" aria-labelledby="archive-title">
+    <form id="archive-form">
+      <h2 id="archive-title">删除场地</h2>
+      <p id="archive-name" class="archive-name"></p>
+      <p>删除后，场地会从地图和全国看板移出。可以在「已删除」里恢复。</p>
+      <p class="editor-error" id="archive-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="manage-button" id="cancel-archive" type="button" autofocus>取消</button>
+        <button class="manage-button manage-destructive" id="confirm-archive" type="submit">确认删除</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

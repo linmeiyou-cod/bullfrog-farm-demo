@@ -34,7 +34,14 @@ a:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid
 .brand-mark::before { content: ""; width: 13px; height: 13px; border: 1.5px solid currentColor; border-radius: 50% 50% 50% 12%; transform: translateY(-1px) rotate(-45deg); }
 .brand-mark::after { content: ""; position: absolute; border: 1.5px solid currentColor; border-radius: 50%; width: 4px; height: 4px; transform: translateY(-1px); }
 .demo { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; color: #375a4a; background: #edf5eb; border: 1px solid #dce9dd; border-radius: 999px; font-size: 12px; white-space: nowrap; }
-.demo > span, .sample-dot { width: 6px; height: 6px; border-radius: 50%; background: #4d9d72; }
+.demo > [aria-hidden], .sample-dot { width: 6px; height: 6px; border-radius: 50%; background: #4d9d72; }
+.masthead-actions { display: flex; align-items: center; gap: 10px; }
+.management-link { display: inline-flex; padding: 6px 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--green); font-size: 13px; font-weight: 680; text-decoration: none; white-space: nowrap; }
+.management-link:hover { background: var(--green-tint); }
+.store-error { padding: 12px; color: #8b302e; background: #fcf1ed; border: 1px solid #ebd1c7; border-radius: 10px; }
+@media (max-width: 400px) {
+  .masthead-actions .demo { display: none; }
+}
 
 .page { padding-top: 27px; }
 .page-heading { margin-bottom: 20px; }
