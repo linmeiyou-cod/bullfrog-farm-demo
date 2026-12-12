@@ -72,6 +72,7 @@
       mounted = true;
       window.mountFarmPeople(id);
       window.mountFarmOperations(farm);
+      window.mountFarmNotes(id);
     }
   }
 

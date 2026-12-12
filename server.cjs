@@ -40,6 +40,13 @@ db.exec(`
     revision INTEGER NOT NULL,
     payload TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS farm_notes (
+    farm_id TEXT NOT NULL REFERENCES farms(id),
+    id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    PRIMARY KEY (farm_id, id)
+  );
   CREATE TABLE IF NOT EXISTS data_version (
     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
     version INTEGER NOT NULL
@@ -59,6 +66,10 @@ const getPerson = db.prepare('SELECT * FROM people WHERE id = ?');
 const getPeople = db.prepare('SELECT * FROM people ORDER BY rowid');
 const insertPerson = db.prepare('INSERT INTO people (id, revision, payload) VALUES (?, 1, ?)');
 const updatePerson = db.prepare('UPDATE people SET payload = ?, revision = revision + 1 WHERE id = ?');
+const getNote = db.prepare('SELECT revision FROM farm_notes WHERE farm_id = ? AND id = ?');
+const getNotes = db.prepare('SELECT id, revision, payload FROM farm_notes WHERE farm_id = ? ORDER BY rowid DESC');
+const insertNote = db.prepare('INSERT INTO farm_notes (farm_id, id, revision, payload) VALUES (?, ?, 1, ?)');
+const updateNote = db.prepare('UPDATE farm_notes SET payload = ?, revision = revision + 1 WHERE farm_id = ? AND id = ?');
 const getVersion = db.prepare('SELECT version FROM data_version WHERE singleton = 1');
 const advanceVersion = db.prepare('UPDATE data_version SET version = version + 1 WHERE singleton = 1');
 
@@ -124,6 +135,13 @@ function peopleSnapshot() {
   };
 }
 
+function notesSnapshot(farmId) {
+  return {
+    version: getVersion.get().version,
+    notes: getNotes.all(farmId).map(row => ({ ...JSON.parse(row.payload), farmId, id: row.id, revision: row.revision })),
+  };
+}
+
 function changeData(action, readSnapshot = snapshot) {
   return transaction(() => {
     action();
@@ -139,6 +157,16 @@ function savePersonRecord(id, input) {
   const person = records.editedPerson(row && JSON.parse(row.payload), input, farmId => getRow.get(farmId));
   if (row) updatePerson.run(JSON.stringify(person), id);
   else insertPerson.run(id, JSON.stringify(person));
+}
+
+function saveNoteRecord(farmId, id, input) {
+  records.requireNoteFarm(getRow.get(farmId));
+  const row = getNote.get(farmId, id);
+  verifyRevision(row, input.revision, '重要事项');
+  if (!row) requireNewId(id, '事项');
+  const payload = JSON.stringify(records.editedNote(input));
+  if (row) updateNote.run(payload, farmId, id);
+  else insertNote.run(farmId, id, payload);
 }
 
 function detectImage(bytes) {
@@ -228,7 +256,15 @@ async function api(request, response, pathname) {
 
   const farmMatch = /^\/api\/farms\/([A-Za-z0-9-]{1,48})(?:\/(operations|archive))?$/.exec(pathname);
   const personMatch = /^\/api\/people\/([A-Za-z0-9-]{1,48})$/.exec(pathname);
-  if (!farmMatch && !personMatch) fail(404, '找不到请求的资料。');
+  const noteMatch = /^\/api\/farms\/([A-Za-z0-9-]{1,48})\/notes(?:\/([A-Za-z0-9-]{1,48}))?$/.exec(pathname);
+  if (request.method === 'GET' && noteMatch && !noteMatch[2]) {
+    const farmId = noteMatch[1];
+    return json(response, 200, transaction(() => {
+      records.requireNoteFarm(getRow.get(farmId));
+      return notesSnapshot(farmId);
+    }, false));
+  }
+  if (!farmMatch && !personMatch && !noteMatch) fail(404, '找不到请求的资料。');
   const origin = request.headers.origin;
   if (request.headers['x-farm-request'] !== '1' || (origin && origin !== 'http://' + request.headers.host)) {
     fail(403, '请从本机管理页面提交。');
@@ -237,6 +273,12 @@ async function api(request, response, pathname) {
     if (request.method !== 'PUT') fail(405, '请重新打开人员编辑表单。');
     const input = readObject((await readBody(request, 48 * 1024)).toString('utf8'));
     return json(response, 200, changeData(() => savePersonRecord(personMatch[1], input), peopleSnapshot));
+  }
+  if (noteMatch) {
+    const [, farmId, noteId] = noteMatch;
+    if (request.method !== 'PUT' || !noteId) fail(405, '请重新打开事项编辑表单。');
+    const input = readObject((await readBody(request, 24 * 1024)).toString('utf8'));
+    return json(response, 200, changeData(() => saveNoteRecord(farmId, noteId, input), () => notesSnapshot(farmId)));
   }
   const [, id, action] = farmMatch;
   if (request.method === 'PUT' && !action) {

@@ -77,6 +77,8 @@
     return enabled ? records : window.DEMO_FARMS;
   }
 
+  const notesPath = farmId => 'farms/' + encodeURIComponent(farmId) + '/notes';
+
   window.FarmStore = {
     enabled, ready, list,
     active: () => list().filter(farm => !farm.archived),
@@ -85,6 +87,8 @@
     regions: () => request('regions'),
     people: () => request('people'),
     savePerson: (id, data) => request('people/' + encodeURIComponent(id), 'PUT', data),
+    notes: farmId => request(notesPath(farmId)),
+    saveNote: (farmId, id, data) => request(notesPath(farmId) + '/' + encodeURIComponent(id), 'PUT', data),
     save: (id, data) => write('farms/' + encodeURIComponent(id), 'PUT', data),
     recordOperation: (id, data) => write('farms/' + encodeURIComponent(id) + '/operations', 'POST', data),
     setArchived: (farm, archived) => write('farms/' + encodeURIComponent(farm.id) + '/archive', 'POST', {

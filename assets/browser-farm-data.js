@@ -120,6 +120,23 @@
     return { version: state.version, people: state.people };
   }
 
+  async function notesSnapshot(farmId, noteId, input) {
+    const change = noteId && (state => {
+      records.requireNoteFarm(state.farms.find(farm => farm.id === farmId));
+      const notes = state.notes ??= [];
+      const previous = notes.find(note => note.farmId === farmId && note.id === noteId);
+      records.verifyRevision(previous, input.revision, '重要事项');
+      if (!previous) records.requireNewId(noteId, '事项');
+      const next = records.editedNote(input);
+      if (previous) Object.assign(previous, next, { revision: previous.revision + 1 });
+      else notes.push({ ...next, id: noteId, farmId, revision: 1 });
+    });
+    const { state } = await transact(change);
+    if (!change) records.requireNoteFarm(state.farms.find(farm => farm.id === farmId));
+    const notes = (state.notes ?? []).filter(note => note.farmId === farmId).reverse();
+    return { version: state.version, notes };
+  }
+
   function uploadedPhotos(data) {
     const files = data.getAll('image');
     if (files.length > records.maxPhotos) records.fail(400, '请核对本次上传的图片。');
@@ -188,8 +205,13 @@
       if (path === 'regions') return regions();
       if (path === 'farms') return farmSnapshot();
       if (path === 'people') return peopleSnapshot();
-      const [group, id, action] = path.split('/');
+      const [group, id, action, noteId] = path.split('/');
       if (group === 'people' && method === 'PUT') return savePerson(id, data);
+      if (group === 'farms' && action === 'notes') {
+        if (method === 'GET' && !noteId) return notesSnapshot(id);
+        if (method === 'PUT' && noteId) return notesSnapshot(id, noteId, data);
+        records.fail(405, '请重新打开事项编辑表单。');
+      }
       if (group === 'farms' && method === 'PUT') return saveFarm(id, data);
       if (group === 'farms' && method === 'POST') return changeFarm(id, action, data);
       records.fail(404, '找不到这项演示资料。');

@@ -17,6 +17,7 @@
   <script defer src="assets/farm-store.js"></script>
   <script defer src="assets/operations-form.js"></script>
   <script defer src="assets/people-form.js"></script>
+  <script defer src="assets/notes-form.js"></script>
   <script defer src="assets/farm-detail.js"></script>
 </head>
 <body>
@@ -92,6 +93,26 @@
             </div>
           </section>
         </div>
+      </section>
+
+      <section class="detail-panel farm-notes" id="farm-notes" aria-labelledby="notes-heading" hidden>
+        <div class="detail-section-heading">
+          <div class="notes-title">
+            <h2 id="notes-heading">重要事项</h2>
+            <span class="note-status" id="notes-pending" hidden></span>
+          </div>
+          <div class="note-actions">
+            <button type="button" class="manage-button" id="notes-history" aria-expanded="false" aria-controls="notes-list" hidden>查看全部</button>
+            <button type="button" class="manage-button manage-primary" id="add-note" disabled>＋ 记一条</button>
+          </div>
+        </div>
+        <p class="operations-message" id="notes-message" role="status" hidden></p>
+        <label class="entry-field notes-search" id="notes-search-field" hidden>
+          <span class="visually-hidden">搜索事项</span>
+          <input type="search" id="notes-search" placeholder="搜索标题或详情">
+        </label>
+        <ul class="notes-list" id="notes-list"></ul>
+        <p class="people-empty" id="notes-empty" hidden></p>
       </section>
 
       <div class="detail-grid">
@@ -173,6 +194,49 @@
       </footer>
     </form>
   </dialog>
+
+  <dialog id="note-editor" class="farm-editor note-editor" aria-labelledby="note-editor-title">
+    <form id="note-form">
+      <header class="editor-heading">
+        <h2 id="note-editor-title">记录重要事项</h2>
+        <button type="button" id="close-note" class="manage-button close-editor" aria-label="关闭事项表单">×</button>
+      </header>
+      <div class="editor-body">
+        <fieldset class="note-fields" id="note-fields">
+          <label class="entry-field"><span>标题</span><input id="note-title" required maxlength="100" autofocus></label>
+          <label class="entry-field"><span>事项日期</span><input id="note-date" type="date" required></label>
+          <label class="entry-field"><span>详情（选填）</span><textarea id="note-details" maxlength="3000" rows="4"></textarea></label>
+          <label class="note-follow-up"><input type="checkbox" id="note-follow-up">待跟进</label>
+        </fieldset>
+      </div>
+      <footer class="editor-footer">
+        <p id="note-error" class="editor-error" role="alert" hidden></p>
+        <div class="editor-actions">
+          <button type="button" id="cancel-note" class="manage-button">取消</button>
+          <button type="submit" id="save-note" class="manage-button manage-primary">保存事项</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <template id="note-template">
+    <li class="note-row">
+      <div class="note-content">
+        <div class="note-meta">
+          <time data-note-date></time>
+          <span class="note-status" data-note-status hidden></span>
+        </div>
+        <details class="note-text">
+          <summary><span data-note-title></span><span class="note-preview" data-note-preview aria-hidden="true" hidden></span></summary>
+          <p class="note-description" data-note-description></p>
+        </details>
+      </div>
+      <div class="note-actions">
+        <button type="button" class="manage-button" data-note-edit>编辑</button>
+        <button type="button" class="manage-button" data-note-complete hidden>标为完成</button>
+      </div>
+    </li>
+  </template>
 
   <template id="person-template">
     <li class="person-row">

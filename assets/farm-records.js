@@ -44,6 +44,11 @@
     if (active && row.archived) fail(409, '该场地已删除，请恢复后再编辑。');
   }
 
+  function requireNoteFarm(farm) {
+    if (!farm) fail(404, '找不到这个场地。');
+    if (farm.archived) fail(409, '该场地已删除，请恢复后再查看和编辑事项。');
+  }
+
   function textField(value, label, limit, required = false) {
     const text = typeof value === 'string' ? value.trim() : '';
     if (required && !text) fail(400, '请填写' + label + '。');
@@ -82,6 +87,24 @@
       age,
       monthlySalary: monthlySalary === null ? null : validated(() => operations.requireAmount(monthlySalary, 0.01)),
       farmIds: [...farmIds],
+    };
+  }
+
+  function editedNote(input) {
+    const { date, status } = input;
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000-')) {
+      fail(400, '请选择有效的事项日期。');
+    }
+    const day = new Date(date + 'T00:00:00Z');
+    if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== date) {
+      fail(400, '请选择有效的事项日期。');
+    }
+    if (!['recorded', 'pending', 'completed'].includes(status)) fail(400, '请核对事项状态。');
+    return {
+      title: textField(input.title, '事项标题', 100, true),
+      details: textField(input.details, '事项详情', 3000),
+      date,
+      status,
     };
   }
 
@@ -139,7 +162,7 @@
   }
 
   const api = { RecordError, fail, maxPhotos, maxPhotoSize, locationNames, verifyRevision, requireNewId, requireFarm,
-    validated, editedFarm, editedPerson };
+    requireNoteFarm, validated, editedFarm, editedPerson, editedNote };
   if (server) module.exports = api;
   else window.FarmRecords = api;
 })();
